@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Гребень: Пыльная дорога — Снайперская игра</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="canvasContainer"></div>
+
+    <!-- Оверлей оптического прицела -->
+    <div id="scopeOverlay" class="hidden">
+      <div id="scopeVignette"></div>
+      <canvas id="reticleCanvas"></canvas>
+    </div>
+
+    <!-- Хитмаркер и экранные эффекты -->
+    <div id="hitmarker">
+      <span class="hm l1"></span><span class="hm l2"></span><span class="hm l3"></span><span class="hm l4"></span>
+    </div>
+    <div id="damageVignette"></div>
+    <div id="scopeGlare"></div>
+
+    <!-- Игровой HUD -->
+    <div id="hud" class="hidden">
+      <div id="hudTopLeft">
+        <div class="hud-card" id="missionCard">
+          <div class="hud-label">СЕКТОР «ПЫЛЬНАЯ ДОРОГА»</div>
+          <div class="hostiles-row">
+            <span id="hudHostilesNum">20</span>
+            <span class="hostiles-lbl" id="hudHostilesLabel">ЦЕЛЕЙ ОСТАЛОСЬ</span>
+          </div>
+          <div class="convoy-wrap">
+            <div class="convoy-head">
+              <span id="convoyStatusText">КОЛОННА В СЕКТОРЕ</span>
+              <span id="convoyPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="convoyBar" class="progress-fill"></div>
+              <div class="convoy-exit-mark"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="alertBanner" class="hidden">
+        <span class="alert-icon">!</span>
+        <span id="alertText">КОЛОННА ПРИБЛИЖАЕТСЯ К ГРАНИЦЕ СЕКТОРА</span>
+      </div>
+
+      <div id="hudTopRight">
+        <div class="hud-card compact" id="helpCard">
+          <div><span class="key-hint">ПКМ</span> прицел &nbsp; <span class="key-hint">Колесо</span> кратность</div>
+          <div><span class="key-hint">Shift</span> дыхание &nbsp; <span class="key-hint">R</span> перезарядка</div>
+          <div><span class="key-hint">F</span> пристрелка &nbsp; <span class="key-hint">Q</span> засечь цель</div>
+          <div><span class="key-hint">C</span> камера &nbsp; <span class="key-hint">Esc</span> пауза</div>
+        </div>
+        <div class="top-btns">
+          <button id="btnMuteMini" class="mini-btn" title="Звук (M)">ЗВУК: ВКЛ</button>
+          <button id="btnPauseMini" class="mini-btn" title="Пауза (Esc)">ПАУЗА</button>
+        </div>
+      </div>
+
+      <div id="hudAmmo">
+        <div class="ammo-top">
+          <span id="ammoBig">5</span>
+          <span class="ammo-sub">/ ∞</span>
+        </div>
+        <div id="ammoPips" class="ammo-pips"></div>
+        <div id="ammoState">ГОТОВ К ВЫСТРЕЛУ</div>
+      </div>
+
+      <div id="hudVitals">
+        <div class="vital-row">
+          <span class="vital-label">ДЫХАНИЕ</span>
+          <div class="vital-track"><div id="breathBar"></div></div>
+        </div>
+        <div class="vital-row">
+          <span class="vital-label">СНАЙПЕР</span>
+          <div class="vital-track"><div id="healthBar"></div></div>
+        </div>
+      </div>
+
+      <div id="unscopedInfo" class="hidden">
+        <span id="uZoom">1.0×</span> · <span id="uZero">ПРИСТР. 400 М</span> · <span id="uWind">ВЕТЕР 3.0 М/С</span>
+      </div>
+
+      <div id="crosshairUnscoped"><span></span></div>
+      <div id="spotMarkers"></div>
+      <div id="killFeed"></div>
+      <div id="centerHint" class="hidden"></div>
+      <div id="cinematicBar" class="hidden">
+        <div class="cin-kicker">ПОЗИЦИЯ «КАМЕННЫЙ ГРЕБЕНЬ»</div>
+        <div class="cin-text">Высота 80 м. Грунтовая дорога внизу по долине. Колонна в секторе.</div>
+        <div class="cin-skip">Нажмите <kbd>Пробел</kbd> или <kbd>ЛКМ</kbd>, чтобы вскинуть винтовку</div>
+      </div>
+    </div>
+
+    <!-- Главное меню -->
+    <div id="menuScreen" class="screen">
+      <div class="menu-bg-shade"></div>
+      <div class="menu-grid">
+        <div class="menu-left">
+          <div class="badge-line"><span class="dot-live"></span> ОДИНОЧНАЯ СНАЙПЕРСКАЯ ОПЕРАЦИЯ</div>
+          <h1 class="game-title">ГРЕБЕНЬ<span class="title-sub">ПЫЛЬНАЯ ДОРОГА</span></h1>
+          <p class="lead">
+            Вы лежите на скалистом гребне над пустынной долиной. Внизу по грунтовой дороге движется колонна
+            машин. Боевики перебегают между грузовиками, горящими обломками и придорожными укрытиями —
+            ведите прицельный огонь с возвышенности.
+          </p>
+          <div class="mission-brief">
+            <div class="brief-item win">
+              <span class="brief-tag">ЦЕЛЬ</span>
+              <span>Счётчик оставшихся противников <b>в прицеле</b> должен дойти до <b>0</b> («СЕКТОР ЧИСТ»).</span>
+            </div>
+            <div class="brief-item lose">
+              <span class="brief-tag">УГРОЗА</span>
+              <span>Миссия сорвётся, когда головная машина дойдёт до восточной границы и <b>колонна уйдёт</b> из сектора.</span>
+            </div>
+            <div class="brief-item tip">
+              <span class="brief-tag">ТАКТИКА</span>
+              <span>Попадание в <b>топливный бак</b> взрывает машину, а по <b>капоту</b> глушит двигатель — задерживайте колонну и заставляйте пехоту покидать укрытия.</span>
+            </div>
+          </div>
+          <div class="palette-strip">
+            <span>Высота позиции <b>80 м</b></span><span>Дистанция <b>330–1200 м</b></span><span>Баллистика и ветер</span>
+          </div>
+        </div>
+
+        <div class="menu-right">
+          <div class="panel">
+            <div class="panel-title">БРИФИНГ МИССИИ</div>
+
+            <div class="opt-group">
+              <label class="opt-label">Сложность</label>
+              <div class="seg-btns" id="difficultyBtns">
+                <button type="button" data-diff="easy">Рядовой</button>
+                <button type="button" data-diff="normal" class="active">Снайпер</button>
+                <button type="button" data-diff="hard">Ветеран</button>
+              </div>
+              <div id="diffDesc" class="opt-desc">Пристрелка по [F], умеренная качка дыхания и ответный огонь.</div>
+            </div>
+
+            <div class="opt-group">
+              <label class="opt-label">Задание: устранить противников</label>
+              <div class="seg-btns" id="targetBtns">
+                <button type="button" data-target="10">10 целей</button>
+                <button type="button" data-target="20" class="active">20 целей</button>
+                <button type="button" data-target="30">30 целей</button>
+              </div>
+            </div>
+
+            <div class="opt-row-2">
+              <div class="opt-group">
+                <label class="opt-label">Мышь <span id="sensVal">1.0</span></label>
+                <input type="range" id="sensSlider" min="0.3" max="2.5" step="0.1" value="1.0">
+              </div>
+              <div class="opt-group">
+                <label class="opt-label">Звук <span id="volVal">80%</span></label>
+                <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.8">
+              </div>
+            </div>
+
+            <div class="opt-group row-between">
+              <label class="opt-label" for="langSelect">Счётчик в прицеле</label>
+              <select id="langSelect" class="select-ctrl">
+                <option value="ru">РУС — ЦЕЛЕЙ ОСТАЛОСЬ</option>
+                <option value="en">ENG — HOSTILES REMAINING</option>
+              </select>
+            </div>
+
+            <button type="button" id="btnStart" class="primary-btn">НАЧАТЬ МИССИЮ</button>
+            <div id="bestStats" class="best-stats"></div>
+          </div>
+
+          <div class="controls-card">
+            <div class="controls-title">УПРАВЛЕНИЕ</div>
+            <div class="ctrl-grid">
+              <div><kbd>Мышь</kbd> прицел</div>
+              <div><kbd>ПКМ</kbd> в прицел</div>
+              <div><kbd>ЛКМ</kbd> выстрел</div>
+              <div><kbd>Колесо</kbd>/<kbd>1–6</kbd> зум</div>
+              <div><kbd>Shift</kbd> задержать дыхание</div>
+              <div><kbd>R</kbd> перезарядка</div>
+              <div><kbd>F</kbd> пристрелка по цели</div>
+              <div><kbd>Q</kbd> отметить цели</div>
+              <div><kbd>↑</kbd><kbd>↓</kbd> пристрелка ±50 м</div>
+              <div><kbd>C</kbd> 3-е лицо / прицел</div>
+              <div><kbd>M</kbd> звук вкл/выкл</div>
+              <div><kbd>Esc</kbd> пауза</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="menu-footer">Работает полностью в браузере · Офлайн · Процедурный 3D-мир и звук</div>
+    </div>
+
+    <!-- Пауза -->
+    <div id="pauseScreen" class="screen hidden">
+      <div class="pause-panel">
+        <div class="badge-line">ОПЕРАЦИЯ ПРИОСТАНОВЛЕНА</div>
+        <h2>ПАУЗА</h2>
+        <div class="opt-group">
+          <label class="opt-label">Чувствительность <span id="pauseSensVal">1.0</span></label>
+          <input type="range" id="pauseSensSlider" min="0.3" max="2.5" step="0.1" value="1.0">
+        </div>
+        <div class="opt-group">
+          <label class="opt-label">Громкость <span id="pauseVolVal">80%</span></label>
+          <input type="range" id="pauseVolSlider" min="0" max="1" step="0.05" value="0.8">
+        </div>
+        <div class="pause-tips">
+          Удерживайте <kbd>Shift</kbd> для задержки дыхания. Наведите перекрестие на цель и нажмите <kbd>F</kbd> —
+          прицел автоматически пристреляется по дальности, и поправка на падение пули в точке прицеливания будет учтена.
+        </div>
+        <button type="button" id="btnResume" class="primary-btn">ПРОДОЛЖИТЬ</button>
+        <div class="pause-btns-row">
+          <button type="button" id="btnRestartPause" class="secondary-btn">ЗАНОВО</button>
+          <button type="button" id="btnMenuPause" class="secondary-btn">В МЕНЮ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Экран результата -->
+    <div id="resultScreen" class="screen hidden">
+      <div class="result-panel">
+        <div id="resultKicker" class="badge-line">ОПЕРАЦИЯ ЗАВЕРШЕНА</div>
+        <h2 id="resultTitle">СЕКТОР ЧИСТ</h2>
+        <div id="resultSub" class="result-sub">AREA CLEAR</div>
+        <p id="resultDesc" class="result-desc"></p>
+        <div id="resultStats" class="stats-grid"></div>
+        <div class="result-btns">
+          <button type="button" id="btnReplay" class="primary-btn">ПОВТОРИТЬ МИССИЮ</button>
+          <button type="button" id="btnToMenu" class="secondary-btn">В ГЛАВНОЕ МЕНЮ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bootError" class="hidden"></div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/terrain.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
